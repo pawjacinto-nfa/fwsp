@@ -9,7 +9,7 @@ $archiveKey = $isSuperAdmin ? 'admin_archived' : 'reporter_archived';
             <p class="eyebrow">Developer Team Desk</p>
             <h3>Tech Support</h3>
         </div>
-        <img class="tech-support-head-logo" src="assets/images/fsr-logos.gif" alt="" aria-hidden="true">
+        <img class="tech-support-head-logo" src="assets/images/fsr-logos.gif" fetchpriority="low" decoding="async" alt="" aria-hidden="true">
     </div>
 
     <?php if (!$isSuperAdmin): ?>
@@ -64,7 +64,7 @@ $archiveKey = $isSuperAdmin ? 'admin_archived' : 'reporter_archived';
         <?php if ($isSuperAdmin): ?>
             <form method="post" id="bulkSupportTicketForm" class="row g-2 align-items-end mb-3">
                 <input type="hidden" name="action" value="support-ticket-bulk">
-                <div class="col-md-4"><label class="form-label" for="supportBulkAction">Bulk change</label><select class="form-select" id="supportBulkAction" name="bulk_action"><option value="">Choose an action</option><option value="complete">Mark as completed</option><option value="archive">Mark as archived</option><option value="complete_archive">Mark as completed and archive this ticket/s</option></select></div>
+                <div class="col-md-4"><label class="form-label" for="supportBulkAction">Bulk change</label><select class="form-select" id="supportBulkAction" name="bulk_action"><option value="">Choose an action</option><option value="ongoing">Mark as ongoing</option><option value="complete">Mark as completed</option><option value="archive">Mark as archived</option><option value="complete_archive">Mark as completed and archive this ticket/s</option></select></div>
                 <div class="col-md-3"><button class="btn btn-success w-100" type="submit">Apply to selected</button></div>
                 <div class="col-md-5 text-md-end"><a class="btn btn-outline-secondary" href="index.php?page=tech-support-archive">View archived tickets</a></div>
             </form>
@@ -107,21 +107,28 @@ $archiveKey = $isSuperAdmin ? 'admin_archived' : 'reporter_archived';
                                 <small class="d-block text-muted"><?= e($reporterLocation) ?></small>
                             </td>
                             <td><?= e($ticket['category']) ?></td>
-                            <td><span class="support-status <?= $ticket['status'] === 'Completed' ? 'is-completed' : 'is-open' ?>"><?= e($ticket['status']) ?></span></td>
+                            <td><span class="support-status <?= $ticket['status'] === 'Completed' ? 'is-completed' : ($ticket['status'] === 'Ongoing' ? 'bg-primary text-white' : 'is-open') ?>"><?= e($ticket['status']) ?></span></td>
                             <td><?= e($ticket['updated_label'] ?? '') ?></td>
                             <td class="support-actions">
-                                <?php if ($isSuperAdmin && $ticket['status'] !== 'Completed'): ?>
-                                    <form method="post">
+                                <?php if ($isSuperAdmin): ?>
+                                    <form method="post" class="d-flex gap-2 align-items-center">
                                         <input type="hidden" name="action" value="support-ticket-complete">
                                         <input type="hidden" name="ticket_id" value="<?= e($ticketId) ?>">
-                                        <button class="btn btn-sm btn-success" type="submit">Completed</button>
+                                        <input type="hidden" name="previous_status" value="<?= e($ticket['status']) ?>">
+                                        <select class="form-select form-select-sm w-auto" name="status" aria-label="Status for ticket #<?= e($ticketId) ?>">
+                                            <?php foreach (['Open', 'Ongoing', 'Completed', 'Archive'] as $option): ?>
+                                                <option <?= $ticket['status'] === $option ? 'selected' : '' ?>><?= e($option) ?></option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                        <button class="btn btn-sm btn-success" type="submit">Save</button>
                                     </form>
-                                <?php endif; ?>
+                                <?php else: ?>
                                 <form method="post">
                                     <input type="hidden" name="action" value="support-ticket-archive">
                                     <input type="hidden" name="ticket_id" value="<?= e($ticketId) ?>">
                                     <button class="btn btn-sm btn-outline-secondary" type="submit">Archive</button>
                                 </form>
+                                <?php endif; ?>
                             </td>
                         </tr>
                         <tr class="ticket-detail-row <?= $isArchived ? 'support-ticket-archived' : '' ?>">

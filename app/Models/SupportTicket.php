@@ -192,6 +192,26 @@ final class SupportTicket
         self::warnTicketsAwaitingUserReply();
     }
 
+    public static function updateStatus(array $ids, string $status, int $resolver, ?string $previous = null): int
+    {
+        if (!$ids || !in_array($status, ['Open', 'Ongoing', 'Completed'], true)) {
+            return 0;
+        }
+        $slots = implode(',', array_fill(0, count($ids), '?'));
+        $resolved = $status === 'Completed';
+        $sql = "UPDATE support_tickets SET status = ?, resolved_by = ?,
+                resolved_at = IF(?, CURRENT_TIMESTAMP, NULL), auto_close_warning_sent_at = NULL,
+                updated_at = CURRENT_TIMESTAMP WHERE admin_archived = 0 AND id IN ($slots) AND status <> ?";
+        $params = [$status, $resolved ? $resolver : null, (int) $resolved, ...$ids, $status];
+        if ($previous !== null) {
+            $sql .= ' AND status = ?';
+            $params[] = $previous;
+        }
+        $stmt = Database::connection()->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->rowCount();
+    }
+
     public static function markCompleted(int $ticketId, int $resolverId): void
     {
         self::ensureSchema();
@@ -299,7 +319,7 @@ final class SupportTicket
                 ) last_message ON last_message.latest_message_id = m.id
             ) latest ON latest.ticket_id = t.id
             JOIN users u ON u.id = latest.sender_id
-            WHERE t.status <> 'Completed'
+            WHERE t.status = 'Open'
                 AND t.auto_close_warning_sent_at IS NULL
                 AND u.role = 'System Admin'
         ");
@@ -311,7 +331,7 @@ final class SupportTicket
         $markWarned = Database::connection()->prepare("
             UPDATE support_tickets
             SET auto_close_warning_sent_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-            WHERE id = :id AND auto_close_warning_sent_at IS NULL AND status <> 'Completed'
+            WHERE id = :id AND auto_close_warning_sent_at IS NULL AND status = 'Open'
         ");
 
         foreach ($stmt->fetchAll() as $ticket) {
@@ -343,7 +363,7 @@ final class SupportTicket
         $stmt = Database::connection()->query("
             SELECT t.id, t.title, t.reporter_id, t.auto_close_warning_sent_at
             FROM support_tickets t
-            WHERE t.status <> 'Completed'
+            WHERE t.status = 'Open'
                 AND t.auto_close_warning_sent_at IS NOT NULL
                 AND NOT EXISTS (
                     SELECT 1
@@ -360,7 +380,9 @@ final class SupportTicket
                 continue;
             }
 
-            self::markCompleted((int) $ticket['id'], $resolverId);
+            if (!self::updateStatus([(int) $ticket['id']], 'Completed', $resolverId, 'Open')) {
+                continue;
+            }
 
             if (!empty($ticket['reporter_id'])) {
                 Notification::add(

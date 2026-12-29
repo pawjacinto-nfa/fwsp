@@ -1,4 +1,10 @@
-const loader = document.getElementById("loaderScreen");
+// Release the page after controls initialize, even if images are still downloading.
+const hidePageLoader = () => document.getElementById("loaderScreen")?.classList.add("is-hidden");
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", hidePageLoader, { once: true });
+} else {
+    hidePageLoader();
+}
 
 const properCaseName = (value) => value.trim().replace(/\s+/g, " ").split(" ").map((word) => word
     .split(/([-'])/).map((part) => (part === "-" || part === "'") ? part : (part ? part.charAt(0).toUpperCase() + part.slice(1).toLowerCase() : part)).join("")
@@ -678,10 +684,6 @@ const restoreReportRowsAfterPrint = () => {
 
 window.addEventListener("beforeprint", revealReportRowsForPrint);
 window.addEventListener("afterprint", restoreReportRowsAfterPrint);
-
-window.addEventListener("load", () => {
-    setTimeout(() => loader?.classList.add("is-hidden"), 350);
-});
 
 document.querySelectorAll(".tracked-form").forEach((form) => {
     const progress = form.querySelector(".progress-bar");

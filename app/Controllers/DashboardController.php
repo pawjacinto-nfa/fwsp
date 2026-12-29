@@ -1132,7 +1132,7 @@ final class DashboardController
     public function completeSupportTicket(array $payload): void
     {
         if (($_SESSION['role'] ?? '') !== 'System Admin') {
-            $this->flash('danger', 'Only System Admin can mark support tickets as completed.');
+            $this->flash('danger', 'Only System Admin can change ticket status.');
             $this->redirect('?page=tech-support');
             return;
         }
@@ -1145,12 +1145,26 @@ final class DashboardController
             return;
         }
 
-        SupportTicket::markCompleted($ticketId, (int) $_SESSION['user_id']);
-        if (!empty($ticket['reporter_id'])) {
-            Notification::add('Your tech support ticket has been marked completed: ' . $ticket['title'] . '.', (int) $ticket['reporter_id'], 'index.php?page=tech-support', 'tech_support');
+        $status = (string) ($payload['status'] ?? 'Completed');
+        $previous = (string) ($payload['previous_status'] ?? $ticket['status']);
+        if ($previous !== $ticket['status'] || !empty($ticket['admin_archived'])) {
+            $this->flash('danger', 'Ticket changed. Review the latest status and try again.');
+        } elseif ($status === 'Archive') {
+            $this->archiveSupportTicket($payload);
+            return;
+        } elseif (!in_array($status, ['Open', 'Ongoing', 'Completed'], true)) {
+            $this->flash('danger', 'Choose a valid status.');
+        } elseif ($status === $previous) {
+            $this->flash('success', 'Status unchanged.');
+        } elseif (SupportTicket::updateStatus([$ticketId], $status, (int) $_SESSION['user_id'], $previous)) {
+            if ($status === 'Completed' && !empty($ticket['reporter_id'])) {
+                Notification::add('Your tech support ticket has been marked completed: ' . $ticket['title'] . '.', (int) $ticket['reporter_id'], 'index.php?page=tech-support', 'tech_support');
+            }
+            Activity::add($_SESSION['user'] . ' set support ticket #' . $ticketId . ' to ' . $status . '.');
+            $this->flash('success', 'Ticket #' . $ticketId . ' saved as ' . $status . '.');
+        } else {
+            $this->flash('danger', 'Ticket changed. Please review it again.');
         }
-        Activity::add($_SESSION['user'] . ' completed support ticket #' . $ticketId . '.');
-        $this->flash('success', 'Support ticket marked as completed.');
         $this->redirect('?page=tech-support');
     }
 
@@ -1183,13 +1197,17 @@ final class DashboardController
 
         $ids = array_values(array_unique(array_filter(array_map('intval', (array) ($payload['ticket_ids'] ?? [])))));
         $operation = (string) ($payload['bulk_action'] ?? '');
-        if ($ids === [] || !in_array($operation, ['complete', 'archive', 'complete_archive'], true)) {
+        if ($ids === [] || !in_array($operation, ['ongoing', 'complete', 'archive', 'complete_archive'], true)) {
             $this->flash('danger', 'Select one or more tickets and a bulk action.');
             $this->redirect('?page=tech-support');
             return;
         }
 
-        if ($operation === 'complete') {
+        if ($operation === 'ongoing') {
+            $changed = SupportTicket::updateStatus($ids, 'Ongoing', (int) $_SESSION['user_id']);
+            $activity = 'marked ongoing';
+            $result = 'marked ongoing.';
+        } elseif ($operation === 'complete') {
             $changed = SupportTicket::markCompletedBulk($ids, (int) $_SESSION['user_id']);
             $activity = 'completed';
             $result = 'marked completed.';

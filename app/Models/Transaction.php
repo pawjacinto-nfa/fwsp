@@ -8,7 +8,7 @@ use App\Core\Database;
 final class Transaction
 {
     public const MAX_INDIVIDUAL_ANNUAL_BAGS = 400;
-    public const PALAY_VARIETIES = ['PD', 'PD1', 'PD1A', 'PD1B', 'PD2A', 'PD2B', 'PD3', 'PW', 'PW1', 'PW3', 'RPD', 'HPD'];
+    public const PALAY_VARIETIES = ['PD', 'PD1', 'PD1A', 'PD1B', 'PD2A', 'PD2B', 'PD3', 'PW', 'PW1', 'PW1A', 'PW1B', 'PW2A', 'PW2B', 'PW3', 'RPD', 'HPD'];
 
     public static function duplicateWsrExists(string $wsr, int $excludeId = 0): bool
     {

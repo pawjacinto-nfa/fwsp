@@ -55,10 +55,11 @@ body.route-fade::before {
     display: grid;
     place-items: center;
     background: rgba(247, 251, 245, 0.86);
-    transition: opacity 0.25s ease, visibility 0.25s ease;
+    transition: opacity 0.12s ease, visibility 0.12s ease;
 }
 
 .loader-screen.is-hidden {
+    pointer-events: none;
     opacity: 0;
     visibility: hidden;
 }
